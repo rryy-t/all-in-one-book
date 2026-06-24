@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>광합성 가상실험</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Malgun Gothic', sans-serif;
+      background: #f4f8f2;
+      margin: 0;
+      text-align: center;
+    }
+    header {
+      background: #4CAF50;
+      color: white;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      margin: 20px;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #4CAF50;
+      color: white;
+      cursor: pointer;
+      margin: 5px;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #388E3C;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .sensor {
+      font-size: 28px;
+      font-weight: bold;
+      color: #1565C0;
+    }
+    .blink {
+      animation: blink .4s infinite;
+    }
+    @keyframes blink {
+      50% { opacity: .3; }
+    }
+    table {
+      margin: auto;
+      border-collapse: collapse;
+      width: 80%;
+      max-width: 600px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 8px;
+    }
+    th {
+      background-color: #e8f5e9;
+    }
+    progress {
+      width: 130px;
+      height: 18px;
+    }
+    #lab {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 40px;
+      margin-top: 20px;
+    }
+    .chart-container {
+      position: relative;
+      margin: auto;
+      height: 40vh;
+      width: 80vw;
+      max-width: 800px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌱 광합성 가상실험</h1>
+  <p>빛이 있을 때와 없을 때 이산화탄소와 산소가 어떻게 변하는지 알아보자!</p>
+</header>
+
+<div class="card">
+  <h2>실험 장치</h2>
+  <div>
+    <svg width="140" height="120">
+      <circle id="lampColor" cx="70" cy="40" r="25" fill="gold" />
+      <rect x="65" y="65" width="10" height="35" fill="gray" />
+    </svg>
+    <br>
+    <button id="lampBtn" onclick="toggleLamp()">램프 끄기</button>
+  </div>
+
+  <h2 id="clock">⏱ 0분 0초</h2>
+
+  <div id="lab">
+    <div>
+      <div>📟 CO₂ 센서</div>
+      <div id="co2" class="sensor">800</div>
+      <progress id="co2Bar" value="800" max="900"></progress>
+    </div>
+
+    <svg width="260" height="180">
+      <rect x="20" y="20" width="220" height="130" fill="#dff3ff" stroke="#4FC3F7" stroke-width="4" />
+      <text x="130" y="95" font-size="60" text-anchor="middle">🌱</text>
+    </svg>
+
+    <div>
+      <div>📟 O₂ 센서</div>
+      <div id="o2" class="sensor">21.00</div>
+      <progress id="o2Bar" value="21" max="30"></progress>
+    </div>
+  </div>
+
+  <br>
+  <button onclick="startExp()">▶ 실험 시작</button>
+  <button onclick="stopExp()">⏸ 정지</button>
+  <button onclick="saveData()">📸 측정값 저장</button>
+  <button onclick="resetExp()">🔄 실험 초기화</button>
+</div>
+
+<div class="card">
+  <h2>측정 결과 기록</h2>
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th>번호</th>
+        <th>시간(초)</th>
+        <th>램프</th>
+        <th>CO₂(ppm)</th>
+        <th>O₂(%)</th>
+      </tr>
+    </thead>
+    <tbody id="tblBody"></tbody>
+  </table>
+  <br>
+  <button id="graphBtn" onclick="drawGraph()" disabled>📈 그래프 그리기</button>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <h2>그래프</h2>
+  <div class="chart-container">
+    <canvas id="chart"></canvas>
+  </div>
+</div>
+
+<script>
+let lightOn = true;
+let timer = null;
+let sec = 0;
+let co2 = 800;
+let o2 = 21.00;
+let saved = [];
+let chart = null;
+
+function toggleLamp(){
+  lightOn = !lightOn;
+  document.getElementById("lampColor").setAttribute("fill", lightOn ? "gold" : "#777");
+  document.getElementById("lampBtn").innerHTML = lightOn ? "램프 끄기" : "램프 켜기";
+}
+
+function startExp(){
+  if(timer) return;
+  document.getElementById("co2").classList.add("blink");
+  document.getElementById("o2").classList.add("blink");
+
+  timer = setInterval(()=>{
+    sec += 1;
+    let min = Math.floor(sec/60);
+    let s = sec%60;
+
+    document.getElementById("clock").innerHTML = "⏱ " + min + "분 " + s + "초";
+
+    if(lightOn){
+      co2 -= 0.5;
+      o2 += 0.01;
+    } else {
+      co2 += 0.5;
+      o2 -= 0.01;
+    }
+
+    co2 = Number(co2.toFixed(1));
+    o2 = Number(o2.toFixed(2));
+
+    document.getElementById("co2").innerHTML = co2;
+    document.getElementById("o2").innerHTML = o2.toFixed(2);
+    document.getElementById("co2Bar").value = co2;
+    document.getElementById("o2Bar").value = o2;
+
+    if(sec >= 600){
+      stopExp();
+      document.getElementById("msg").innerHTML = "✅ 10분 실험이 완료되었어요!";
+    }
+  }, 200);
+}
+
+function stopExp(){
+  clearInterval(timer);
+  timer = null;
+  document.getElementById("co2").classList.remove("blink");
+  document.getElementById("o2").classList.remove("blink");
+}
+
+function saveData(){
+  saved.push({
+    t: sec,
+    lamp: lightOn ? "ON" : "OFF",
+    c: co2,
+    o: o2
+  });
+
+  let row = document.getElementById("tblBody").insertRow();
+  row.insertCell().innerHTML = saved.length;
+  row.insertCell().innerHTML = sec;
+  row.insertCell().innerHTML = lightOn ? "ON" : "OFF";
+  row.insertCell().innerHTML = co2;
+  row.insertCell().innerHTML = o2.toFixed(2);
+
+  document.getElementById("msg").innerHTML = "📸 측정값 저장 완료!";
+
+  if(saved.length >= 2){
+    document.getElementById("graphBtn").disabled = false;
+  }
+}
+
+function drawGraph(){
+  if(saved.length < 2){
+    alert("측정값을 2개 이상 저장하세요.");
+    return;
+  }
+
+  if(chart){
+    chart.destroy();
+  }
+
+  chart = new Chart(
+    document.getElementById("chart"),
+    {
+      type: "line",
+      data: {
+        labels: saved.map(v => v.t),
+        datasets: [
+          {
+            label: "CO₂(ppm)",
+            data: saved.map(v => v.c),
+            yAxisID: "y",
+            borderColor: "#E53935",
+            backgroundColor: "rgba(229, 57, 53, 0.1)"
+          },
+          {
+            label: "O₂(%)",
+            data: saved.map(v => v.o),
+            yAxisID: "y1",
+            borderColor: "#4CAF50",
+            backgroundColor: "rgba(76, 175, 80, 0.1)"
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { title: { display: true, text: "시간(초)" } },
+          y: { type: "linear", position: "left", title: { display: true, text: "CO₂(ppm)" } },
+          y1: {
+            type: "linear",
+            position: "right",
+            grid: { drawOnChartArea: false },
+            title: { display: true, text: "O₂(%)" }
+          }
+        }
+      }
+    }
+  );
+
+  document.getElementById("msg").innerHTML = "📈 그래프가 생성되었습니다.";
+}
+
+function resetExp(){
+  stopExp();
+  sec = 0;
+  co2 = 800;
+  o2 = 21.00;
+  saved = [];
+
+  if(chart){
+    chart.destroy();
+    chart = null;
+  }
+
+  document.getElementById("clock").innerHTML = "⏱ 0분 0초";
+  document.getElementById("co2").innerHTML = "800";
+  document.getElementById("o2").innerHTML = "21.00";
+  document.getElementById("co2Bar").value = 800;
+  document.getElementById("o2Bar").value = 21;
+  document.getElementById("graphBtn").disabled = true;
+  document.getElementById("msg").innerHTML = "";
+  document.getElementById("tblBody").innerHTML = "";
+}
+</script>
+
+</body>
+</html>
